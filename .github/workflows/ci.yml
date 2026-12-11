@@ -1,6 +1,6 @@
 name: CI
 
-# PR gate. Deploys stay in preview.yml and production.yml.
+# PR gate (replaces the Depot CI check in .depot/workflows). Deploys stay in preview.yml and production.yml.
 # lint, format:check and source:size are not gated yet: they fail on main today.
 on:
   pull_request:
