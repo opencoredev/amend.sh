@@ -20,7 +20,8 @@ Use source events when evidence comes from anything other than a customer reques
 ## Idempotency
 
 `externalId` is required and acts as the idempotency key. Replaying the same import updates the
-existing record instead of duplicating evidence.
+existing record instead of duplicating evidence. Separate merged pull requests keep their own
+changelog drafts and reviews, even when their repository names share a long prefix.
 
 ```ts
 await amend.importSourceEvent({

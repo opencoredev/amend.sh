@@ -767,6 +767,8 @@ export interface components {
       [key: string]: unknown;
     };
     FeedbackInput: {
+      /** @description Optional import identity, 64 lowercase hexadecimal digits. */
+      importKey?: string;
       /** Format: email */
       authorEmail?: string;
       authorName?: string;

@@ -59,6 +59,7 @@ export const ingestSourceEventArgs = {
 };
 
 export const createFeedbackArgs = {
+  importKey: v.optional(v.string()),
   ...projectScopeArgs,
   title: v.string(),
   body: v.string(),

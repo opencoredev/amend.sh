@@ -3,6 +3,58 @@ import { describe, expect, test } from "bun:test";
 import { Amend, AmendApiError } from "../packages/sdk/src/index";
 
 describe("Amend SDK core requests", () => {
+  test("import keys survive retries and distinguish equal rows and changed input", async () => {
+    const keys: string[] = [];
+    const amend = new Amend({
+      apiBaseUrl: "https://updates.example.test/api/v1",
+      project: "acme",
+      fetch: async (input, init) => {
+        const row: unknown = await new Request(input, init).json();
+        if (
+          typeof row !== "object" ||
+          row === null ||
+          !("importKey" in row) ||
+          typeof row.importKey !== "string"
+        ) {
+          throw new Error("Expected a feedback import key");
+        }
+        keys.push(row.importKey);
+        return Response.json({}, { status: 201 });
+      },
+    });
+    const row = { title: "Dark mode", body: "Please." };
+    await amend.importFeedback([row, row]);
+    expect(new Set(keys).size).toBe(2);
+    const first = [...keys].sort();
+    keys.length = 0;
+    const cryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+    try {
+      // Plain HTTP pages can use fetch but do not expose crypto.subtle.
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: {} });
+      await amend.importFeedback([row, { body: row.body, title: row.title }]);
+    } finally {
+      if (cryptoDescriptor) Object.defineProperty(globalThis, "crypto", cryptoDescriptor);
+      else Reflect.deleteProperty(globalThis, "crypto");
+    }
+    expect(keys.sort()).toEqual(first);
+    keys.length = 0;
+    await amend.importFeedback([{ ...row, body: "On mobile" }]);
+    expect(first).not.toContain(keys[0]);
+
+    keys.length = 0;
+    const one = { ...row, importRowId: "survey-a:1" };
+    const two = { ...row, importRowId: "survey-a:2" };
+    const other = { ...row, importRowId: "survey-b:1" };
+    await amend.importFeedback([one]);
+    await amend.importFeedback([two]);
+    await amend.importFeedback([other]);
+    expect(new Set(keys).size).toBe(3);
+    const chunked = [...keys].sort();
+    keys.length = 0;
+    await amend.importFeedback([other, two, one]);
+    expect(keys.sort()).toEqual(chunked);
+  });
+
   test("sends bearer token and JSON body for mutating requests", async () => {
     const requests: Request[] = [];
     const amend = new Amend({

@@ -91,7 +91,13 @@ await amend.importFeedback([
 ]);
 ```
 
-Imports are idempotent on the request key, so re-running a file does not duplicate posts.
+The SDK derives an import key from the row fields and the occurrence of each identical row.
+Rerunning or reordering a file in the same project keeps the same posts. Changing a field creates
+a new post. Ordinary `submitRequest` calls still create separate posts.
+
+For separate datasets or chunked uploads, give each row a stable, dataset-specific
+`importRowId`, such as `"survey-2026:42"`. Reuse that ID on retries. Without it, matching
+rows at the same occurrence in separate calls count as the same request.
 
 ## The composer
 

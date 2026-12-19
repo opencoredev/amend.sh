@@ -1,3 +1,5 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import { AmendTransport } from "./client";
 import type {
   AmendChangelogEntry,
@@ -135,8 +137,39 @@ export class AmendFeedbackClient extends AmendTransport {
     return await this.request("settings");
   }
 
-  async importFeedback(items: AmendFeedbackInput[]) {
-    return await Promise.all(items.map(async (item) => await this.submitRequest(item)));
+  async importFeedback(
+    items: (Omit<AmendFeedbackInput, "importKey"> & { importRowId?: string })[],
+  ) {
+    // Count identical rows separately, without depending on the order of other rows.
+    const occurrences = new Map<string, number>();
+    return await Promise.all(
+      items.map(async ({ importRowId, ...input }) => {
+        const item = { ...input, labels: input.labels?.slice() };
+        const row = JSON.stringify([
+          item.title,
+          item.body,
+          item.authorName,
+          item.authorEmail,
+          item.labels,
+          item.sourceUrl,
+        ]);
+        let identity: string;
+        if (importRowId !== undefined) {
+          if (!importRowId.trim()) throw new Error("Expected a nonempty importRowId");
+          identity = JSON.stringify([importRowId, row]);
+        } else {
+          const occurrence = occurrences.get(row) ?? 0;
+          occurrences.set(row, occurrence + 1);
+          identity = `${occurrence}:${row}`;
+        }
+        const bytes = new TextEncoder().encode(identity);
+        const importKey = bytesToHex(sha256(bytes));
+        return await this.request("feedback", {
+          method: "POST",
+          body: { ...item, importKey },
+        });
+      }),
+    );
   }
 
   async track(event: AmendEventInput) {

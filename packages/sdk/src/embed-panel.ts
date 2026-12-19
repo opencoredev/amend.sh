@@ -24,8 +24,14 @@ export function createAmendPanel(options: AmendPanelOptions): AmendPanel {
   const closeButton = shadow.querySelector<HTMLButtonElement>("[data-close]");
   const feedbackButton = shadow.querySelector<HTMLButtonElement>("[data-feedback]");
 
+  let requested = 0;
+  let rendered = 0;
+
   async function refresh() {
+    const request = ++requested;
     const data = await loadAmendPanelData(client, options.userId);
+    if (request < rendered) return;
+    rendered = request;
     const updates = shadow.querySelector<HTMLElement>("[data-updates]");
     const roadmap = shadow.querySelector<HTMLElement>("[data-roadmap]");
     if (updates) {
@@ -46,7 +52,10 @@ export function createAmendPanel(options: AmendPanelOptions): AmendPanel {
       title: String(formData.get("title") ?? ""),
     };
     await client.submitRequest(input);
-    form.reset();
+    const current = new FormData(form);
+    if (["title", "body", "email"].every((key) => current.get(key) === formData.get(key))) {
+      form.reset();
+    }
     await refresh();
   });
 

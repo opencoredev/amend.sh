@@ -18,6 +18,9 @@
     "check-types": "tsc --noEmit",
     "generate:openapi-types": "bun run --cwd ../api-spec generate:types"
   },
+  "dependencies": {
+    "@noble/hashes": "2.2.0"
+  },
   "devDependencies": {
     "@amend/config": "workspace:*",
     "typescript": "catalog:"

@@ -52,6 +52,12 @@ signed provider webhooks remain callable without the owner token where appropria
 | `POST` | `/api/v1/:workspace/events`       | `amend.track()`                        |
 | `POST` | `/api/v1/:workspace/preferences`  | `amend.setNotificationPreference()`    |
 
+`amend.importFeedback()` posts each row to the feedback endpoint with an `importKey` (64 lowercase
+hex digits). The server matches both the key and the submitted fields within the project.
+An exact retry returns the existing feedback without queuing more triage work. Use a stable
+`importRowId` on each SDK row to distinguish matching content across datasets or chunks.
+Omit the key for ordinary submissions.
+
 ## Owner Reads
 
 | Method | Endpoint                           | SDK method                    |

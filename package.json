@@ -69,6 +69,7 @@
   "devDependencies": {
     "@amend/config": "workspace:*",
     "@types/node": "^25.9.3",
+    "jsdom": "^29.0.2",
     "oxfmt": "^0.54.0",
     "oxlint": "^1.69.0",
     "turbo": "^2.9.18",

@@ -29,7 +29,53 @@ export async function createFeedbackHandler(ctx: MutationCtx, args: CreateFeedba
   if (settings.feedbackMode === "authenticated" && !authUser) {
     throw new Error("Portal feedback requires authentication for this workspace");
   }
-  const stableKey = `feedback-${now}-${slugPart(args.title)}`;
+  let stableKey = `feedback-${now}-${slugPart(args.title)}`;
+  if (args.importKey !== undefined) {
+    if (!/^[0-9a-f]{64}$/.test(args.importKey)) throw new Error("Invalid feedback import key");
+    // Both the REST route and public mutation accept caller-supplied keys. Bind them
+    // to the actual row so a different submission cannot reserve the same identity.
+    const row = JSON.stringify([
+      args.importKey,
+      args.title,
+      args.body,
+      args.authorName,
+      args.authorEmail,
+      args.labels,
+      args.sourceUrl,
+    ]);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(row));
+    const fingerprint = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    stableKey = `feedback-import-${project?._id ?? "workspace"}-${fingerprint}`;
+    // Read the key in the creation transaction, before any votes, jobs or triage writes.
+    const existing = await ctx.db
+      .query("feedbackItems")
+      .withIndex("by_workspace_and_stableKey", (q) =>
+        q.eq("workspaceId", workspace._id).eq("stableKey", stableKey),
+      )
+      .unique();
+    if (existing) {
+      const review = await ctx.db
+        .query("reviewItems")
+        .withIndex("by_workspace_and_stableKey", (q) =>
+          q.eq("workspaceId", workspace._id).eq("stableKey", `review-${stableKey}`),
+        )
+        .unique();
+      const notification = await ctx.db
+        .query("notifications")
+        .withIndex("by_workspace_and_stableKey", (q) =>
+          q.eq("workspaceId", workspace._id).eq("stableKey", `notification-${stableKey}`),
+        )
+        .unique();
+      return {
+        feedbackId: existing._id,
+        reviewItemId: review?._id,
+        notificationId: notification?._id,
+        stableKey,
+      };
+    }
+  }
   const sourceLink = feedbackSourceLink(args, workspace.slug, stableKey, now);
 
   const feedbackId = await ctx.db.insert("feedbackItems", {

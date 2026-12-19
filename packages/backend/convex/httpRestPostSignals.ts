@@ -20,6 +20,7 @@ export async function handleSignalRestPost(input: RestPostInput) {
     const result = await ctx.runMutation(api.amend.createFeedback, {
       workspaceSlug,
       authorEmail: optionalString(body.authorEmail),
+      importKey: optionalString(body.importKey),
       authorName: optionalString(body.authorName),
       body: requiredString(body.body, "body"),
       labels: stringArray(body.labels),
