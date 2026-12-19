@@ -3,6 +3,37 @@ import { describe, expect, test } from "bun:test";
 import { Amend, AmendApiError } from "../packages/sdk/src/index";
 
 describe("Amend SDK core requests", () => {
+  test("import keys survive retries and distinguish equal rows and changed input", async () => {
+    const keys: string[] = [];
+    const amend = new Amend({
+      apiBaseUrl: "https://updates.example.test/api/v1",
+      project: "acme",
+      fetch: async (input, init) => {
+        const row: unknown = await new Request(input, init).json();
+        if (
+          typeof row !== "object" ||
+          row === null ||
+          !("importKey" in row) ||
+          typeof row.importKey !== "string"
+        ) {
+          throw new Error("Expected a feedback import key");
+        }
+        keys.push(row.importKey);
+        return Response.json({}, { status: 201 });
+      },
+    });
+    const row = { title: "Dark mode", body: "Please." };
+    await amend.importFeedback([row, row]);
+    expect(new Set(keys).size).toBe(2);
+    const first = [...keys].sort();
+    keys.length = 0;
+    await amend.importFeedback([row, { body: row.body, title: row.title }]);
+    expect(keys.sort()).toEqual(first);
+    keys.length = 0;
+    await amend.importFeedback([{ ...row, body: "On mobile" }]);
+    expect(first).not.toContain(keys[0]);
+  });
+
   test("sends bearer token and JSON body for mutating requests", async () => {
     const requests: Request[] = [];
     const amend = new Amend({
