@@ -1,5 +1,7 @@
 import type { QueryCtx } from "./_generated/server";
 import type { AgentContext } from "./amendAgent";
+import { findShippedDraft } from "./amendSourceIngestChangelog";
+import { isShippedSourceEvent } from "./amendSourceIngestModel";
 import type { ScopedProjectArgs } from "./amendAgentRunTypes";
 import {
   normalizeAutomationRules,
@@ -103,7 +105,11 @@ export async function getAgentRunContextHandler(
     12,
   );
 
+  const latestShipped = sourceEvents.find(isShippedSourceEvent);
+  const draft = latestShipped ? await findShippedDraft(ctx, latestShipped) : null;
+
   return {
+    latestShippedDraftKey: draft?.stableKey,
     automationRules: rules ? normalizeAutomationRules(rules) : undefined,
     feedback: feedback.map(normalizeFeedback),
     recentChangelog: recentChangelog.map(normalizeChangelog),

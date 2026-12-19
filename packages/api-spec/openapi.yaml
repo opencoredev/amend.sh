@@ -1368,6 +1368,10 @@ components:
       type: object
       required: [body, title]
       properties:
+        importKey:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: Optional import identity, 64 lowercase hexadecimal digits.
         authorEmail:
           type: string
           format: email

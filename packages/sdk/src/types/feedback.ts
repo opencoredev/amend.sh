@@ -1,3 +1,4 @@
+import type { components } from "../openapi-types";
 import type { JsonValue } from "./client";
 
 export type AmendIdentity = {
@@ -8,14 +9,7 @@ export type AmendIdentity = {
   traits?: Record<string, JsonValue>;
 };
 
-export type AmendFeedbackInput = {
-  authorEmail?: string;
-  authorName?: string;
-  body: string;
-  labels?: string[];
-  sourceUrl?: string;
-  title: string;
-};
+export type AmendFeedbackInput = components["schemas"]["FeedbackInput"];
 
 export type AmendEventName =
   | "identify"

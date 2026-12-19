@@ -22,6 +22,7 @@
   "devDependencies": {
     "@amend/config": "workspace:*",
     "@types/node": "^25.9.3",
+    "convex-test": "0.0.54",
     "typescript": "catalog:"
   }
 }

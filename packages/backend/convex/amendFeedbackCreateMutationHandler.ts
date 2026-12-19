@@ -32,7 +32,22 @@ export async function createFeedbackHandler(ctx: MutationCtx, args: CreateFeedba
   let stableKey = `feedback-${now}-${slugPart(args.title)}`;
   if (args.importKey !== undefined) {
     if (!/^[0-9a-f]{64}$/.test(args.importKey)) throw new Error("Invalid feedback import key");
-    stableKey = `feedback-import-${project?._id ?? "workspace"}-${args.importKey}`;
+    // Both the REST route and public mutation accept caller-supplied keys. Bind them
+    // to the actual row so a different submission cannot reserve the same identity.
+    const row = JSON.stringify([
+      args.importKey,
+      args.title,
+      args.body,
+      args.authorName,
+      args.authorEmail,
+      args.labels,
+      args.sourceUrl,
+    ]);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(row));
+    const fingerprint = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    stableKey = `feedback-import-${project?._id ?? "workspace"}-${fingerprint}`;
     // Read the key in the creation transaction, before any votes, jobs or triage writes.
     const existing = await ctx.db
       .query("feedbackItems")

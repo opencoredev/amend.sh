@@ -25,6 +25,7 @@ export type AgentDecisionCandidate = {
 };
 
 export type AgentContext = {
+  latestShippedDraftKey?: string;
   automationRules?: ReturnType<typeof normalizeAutomationRules>;
   buildBriefs?: ReturnType<typeof normalizeBuildBrief>[];
   feedback: ReturnType<typeof normalizeFeedback>[];

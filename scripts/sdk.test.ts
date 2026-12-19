@@ -27,11 +27,32 @@ describe("Amend SDK core requests", () => {
     expect(new Set(keys).size).toBe(2);
     const first = [...keys].sort();
     keys.length = 0;
-    await amend.importFeedback([row, { body: row.body, title: row.title }]);
+    const cryptoDescriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+    try {
+      // Plain HTTP pages can use fetch but do not expose crypto.subtle.
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: {} });
+      await amend.importFeedback([row, { body: row.body, title: row.title }]);
+    } finally {
+      if (cryptoDescriptor) Object.defineProperty(globalThis, "crypto", cryptoDescriptor);
+      else Reflect.deleteProperty(globalThis, "crypto");
+    }
     expect(keys.sort()).toEqual(first);
     keys.length = 0;
     await amend.importFeedback([{ ...row, body: "On mobile" }]);
     expect(first).not.toContain(keys[0]);
+
+    keys.length = 0;
+    const one = { ...row, importRowId: "survey-a:1" };
+    const two = { ...row, importRowId: "survey-a:2" };
+    const other = { ...row, importRowId: "survey-b:1" };
+    await amend.importFeedback([one]);
+    await amend.importFeedback([two]);
+    await amend.importFeedback([other]);
+    expect(new Set(keys).size).toBe(3);
+    const chunked = [...keys].sort();
+    keys.length = 0;
+    await amend.importFeedback([other, two, one]);
+    expect(keys.sort()).toEqual(chunked);
   });
 
   test("sends bearer token and JSON body for mutating requests", async () => {

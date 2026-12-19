@@ -1,3 +1,5 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 import { AmendTransport } from "./client";
 import type {
   AmendChangelogEntry,
@@ -135,11 +137,13 @@ export class AmendFeedbackClient extends AmendTransport {
     return await this.request("settings");
   }
 
-  async importFeedback(items: AmendFeedbackInput[]) {
+  async importFeedback(
+    items: (Omit<AmendFeedbackInput, "importKey"> & { importRowId?: string })[],
+  ) {
     // Count identical rows separately, without depending on the order of other rows.
     const occurrences = new Map<string, number>();
     return await Promise.all(
-      items.map(async (input) => {
+      items.map(async ({ importRowId, ...input }) => {
         const item = { ...input, labels: input.labels?.slice() };
         const row = JSON.stringify([
           item.title,
@@ -149,13 +153,17 @@ export class AmendFeedbackClient extends AmendTransport {
           item.labels,
           item.sourceUrl,
         ]);
-        const occurrence = occurrences.get(row) ?? 0;
-        occurrences.set(row, occurrence + 1);
-        const bytes = new TextEncoder().encode(`${occurrence}:${row}`);
-        const digest = await crypto.subtle.digest("SHA-256", bytes);
-        const importKey = Array.from(new Uint8Array(digest), (byte) =>
-          byte.toString(16).padStart(2, "0"),
-        ).join("");
+        let identity: string;
+        if (importRowId !== undefined) {
+          if (!importRowId.trim()) throw new Error("Expected a nonempty importRowId");
+          identity = JSON.stringify([importRowId, row]);
+        } else {
+          const occurrence = occurrences.get(row) ?? 0;
+          occurrences.set(row, occurrence + 1);
+          identity = `${occurrence}:${row}`;
+        }
+        const bytes = new TextEncoder().encode(identity);
+        const importKey = bytesToHex(sha256(bytes));
         return await this.request("feedback", {
           method: "POST",
           body: { ...item, importKey },

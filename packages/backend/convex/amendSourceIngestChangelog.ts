@@ -1,12 +1,49 @@
-import type { Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { slugPart } from "./amendBackendUtils";
 import type { IngestSourceEventArgs } from "./amendSourceIngestModel";
 import type { SourceLink } from "./amendTypes";
+
+export async function findShippedDraft(
+  ctx: QueryCtx,
+  event: Pick<Doc<"sourceEvents">, "_id" | "workspaceId" | "externalId" | "provider">,
+) {
+  const { _id, workspaceId, externalId, provider } = event;
+  const lookup = (stableKey: string) =>
+    ctx.db
+      .query("changelogEntries")
+      .withIndex("by_workspace_and_stableKey", (q) =>
+        q.eq("workspaceId", workspaceId).eq("stableKey", stableKey),
+      )
+      .unique();
+  const current = await lookup(`shipped-${_id}`);
+  if (current) return current;
+
+  // Old collisions overwrote draft links but left the original copy and review intact.
+  const key = `source-${slugPart(externalId)}`;
+  const legacy = await lookup(key);
+  if (!legacy || legacy.sourceEventIds.length !== 1 || legacy.sourceEventIds[0] !== _id) {
+    return null;
+  }
+  const matches = (links: SourceLink[]) =>
+    links.length === 1 && links[0]?.externalId === externalId && links[0].provider === provider;
+  if (!matches(legacy.sourceLinks)) return null;
+  const review = await ctx.db
+    .query("reviewItems")
+    .withIndex("by_workspace_and_stableKey", (q) =>
+      q.eq("workspaceId", workspaceId).eq("stableKey", `review-${key}`),
+    )
+    .unique();
+  return review?.kind === "changelog" && review.targetKey === key && matches(review.sourceLinks)
+    ? legacy
+    : null;
+}
 
 export async function upsertChangelogDraft(
   ctx: MutationCtx,
   input: {
     args: IngestSourceEventArgs;
+    existingChangelog: Doc<"changelogEntries"> | null;
     now: number;
     projectId?: Id<"projects">;
     sourceEventId: Id<"sourceEvents">;
@@ -15,14 +52,16 @@ export async function upsertChangelogDraft(
     workspaceId: Id<"workspaces">;
   },
 ) {
-  const { args, now, projectId, sourceEventId, sourceLink, stableKey, workspaceId } = input;
-  const existingChangelog = await ctx.db
-    .query("changelogEntries")
-    .withIndex("by_workspace_and_stableKey", (q) =>
-      q.eq("workspaceId", workspaceId).eq("stableKey", stableKey),
-    )
-    .unique();
-
+  const {
+    args,
+    existingChangelog,
+    now,
+    projectId,
+    sourceEventId,
+    sourceLink,
+    stableKey,
+    workspaceId,
+  } = input;
   if (existingChangelog) {
     await ctx.db.patch(existingChangelog._id, {
       ...(projectId ? { projectId } : {}),

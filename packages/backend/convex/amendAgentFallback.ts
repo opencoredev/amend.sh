@@ -1,15 +1,12 @@
-import { slugPart } from "./amendBackendUtils";
+import { isShippedSourceEvent } from "./amendSourceIngestModel";
 import type { AgentContext, AgentDecisionCandidate } from "./amendAgentTypes";
 
 export function fallbackAgentDecisions(context: AgentContext): AgentDecisionCandidate[] {
-  const latestShipped = context.sourceEvents.find(
-    (event) =>
-      event.kind === "release" || (event.kind === "pull_request" && event.state === "merged"),
-  );
+  const latestShipped = context.sourceEvents.find(isShippedSourceEvent);
   const latestFeedback = context.feedback.find((item) => item.status !== "shipped");
 
   if (latestShipped && latestFeedback) {
-    return [
+    const decisions: AgentDecisionCandidate[] = [
       {
         action: "link_signal_to_source",
         confidence: 0.72,
@@ -20,17 +17,20 @@ export function fallbackAgentDecisions(context: AgentContext): AgentDecisionCand
         targetKey: latestFeedback.stableKey,
         targetKind: "feedback",
       },
-      {
+    ];
+    if (context.latestShippedDraftKey) {
+      decisions.push({
         action: "draft_changelog",
         confidence: 0.82,
         needsReview: true,
         outcome: "queued_for_review",
         sourceEventExternalIds: [latestShipped.externalId],
         summary: `Draft a source-linked changelog from "${latestShipped.title}" and keep public copy in review.`,
-        targetKey: `source-${slugPart(latestShipped.externalId)}`,
+        targetKey: context.latestShippedDraftKey,
         targetKind: "changelog",
-      },
-    ];
+      });
+    }
+    return decisions;
   }
 
   if (latestFeedback) {

@@ -95,6 +95,10 @@ The SDK derives an import key from the row fields and the occurrence of each ide
 Rerunning or reordering a file in the same project keeps the same posts. Changing a field creates
 a new post. Ordinary `submitRequest` calls still create separate posts.
 
+For separate datasets or chunked uploads, give each row a stable, dataset-specific
+`importRowId`, such as `"survey-2026:42"`. Reuse that ID on retries. Without it, matching
+rows at the same occurrence in separate calls count as the same request.
+
 ## The composer
 
 For the request that came in over a call or in Slack, log it by hand. The dashboard composer captures the title and body, plus the board, status, a priority tag, an assignee, and a due date, so a request you type in starts triaged instead of raw.

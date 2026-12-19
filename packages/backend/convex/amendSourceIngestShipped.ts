@@ -1,7 +1,10 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { slugPart } from "./amendBackendUtils";
-import { ensureReviewItem, upsertChangelogDraft } from "./amendSourceIngestChangelog";
+import {
+  ensureReviewItem,
+  findShippedDraft,
+  upsertChangelogDraft,
+} from "./amendSourceIngestChangelog";
 import { upsertAutomationDecision } from "./amendSourceIngestDecisions";
 import { queueShippedWorkNotification } from "./amendSourceNotifications";
 import type { IngestSourceEventArgs } from "./amendSourceIngestModel";
@@ -28,18 +31,13 @@ export async function handleShippedSourceEvent(
   input: HandleShippedSourceEventArgs,
 ) {
   const { args, now, projectId, provider, sourceEventId, sourceLink, workspaceId } = input;
-  // Old drafts used a lossy slug. Reuse one only for its original event.
-  const legacyKey = `source-${slugPart(args.externalId)}`;
-  const legacy = await ctx.db
-    .query("changelogEntries")
-    .withIndex("by_workspace_and_stableKey", (q) =>
-      q.eq("workspaceId", workspaceId).eq("stableKey", legacyKey),
-    )
-    .unique();
-  const stableKey =
-    legacy?.sourceEventIds.length === 1 && legacy.sourceEventIds[0] === sourceEventId
-      ? legacyKey
-      : `shipped-${sourceEventId}`;
+  const existingChangelog = await findShippedDraft(ctx, {
+    _id: sourceEventId,
+    workspaceId,
+    externalId: args.externalId,
+    provider,
+  });
+  const stableKey = existingChangelog?.stableKey ?? `shipped-${sourceEventId}`;
   const rules = await ctx.db
     .query("automationRules")
     .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
@@ -52,6 +50,7 @@ export async function handleShippedSourceEvent(
     !rules.autoPublishChangelog;
   const changelogEntryId = await upsertChangelogDraft(ctx, {
     args,
+    existingChangelog,
     now,
     projectId,
     sourceEventId,
