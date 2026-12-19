@@ -136,7 +136,32 @@ export class AmendFeedbackClient extends AmendTransport {
   }
 
   async importFeedback(items: AmendFeedbackInput[]) {
-    return await Promise.all(items.map(async (item) => await this.submitRequest(item)));
+    // Count identical rows separately, without depending on the order of other rows.
+    const occurrences = new Map<string, number>();
+    return await Promise.all(
+      items.map(async (input) => {
+        const item = { ...input, labels: input.labels?.slice() };
+        const row = JSON.stringify([
+          item.title,
+          item.body,
+          item.authorName,
+          item.authorEmail,
+          item.labels,
+          item.sourceUrl,
+        ]);
+        const occurrence = occurrences.get(row) ?? 0;
+        occurrences.set(row, occurrence + 1);
+        const bytes = new TextEncoder().encode(`${occurrence}:${row}`);
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        const importKey = Array.from(new Uint8Array(digest), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+        return await this.request("feedback", {
+          method: "POST",
+          body: { ...item, importKey },
+        });
+      }),
+    );
   }
 
   async track(event: AmendEventInput) {

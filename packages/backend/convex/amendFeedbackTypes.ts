@@ -59,6 +59,7 @@ export type RecordFeedbackInteractionArgs = {
 };
 
 export type CreateFeedbackArgs = {
+  importKey?: string;
   workspaceSlug?: string;
   projectSlug?: string;
   title: string;
